@@ -1,0 +1,22 @@
+{
+  "name": "iioka-todai",
+  "version": "1.0.0",
+  "description": "飯岡灯台・刑部岬 3D景観シミュレーション",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "puppeteer-core": "^25.19.0",
+    "vite": "^8.4.5"
+  },
+  "private": true
+}
