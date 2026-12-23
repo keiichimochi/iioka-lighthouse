@@ -19,8 +19,9 @@ function card(kind, planes, tilt) { // 高さ1・幅wの交差面。法線は球
   for (let i = 0; i < tilt; i++) quad(0, .55, i * Math.PI * 2 / tilt + .5, .95);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Nn, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); g.setIndex(I); return g;
 }
-export async function createVeg() {
-  const [d, map] = await Promise.all([bin('terrain_trees.bin'), tex('terrain_foliage.webp')]), group = new THREE.Group(), n = d.length / 4, R = rng(5); group.name = 'veg';
+export async function createVeg(T) {
+  const group = new THREE.Group(); group.name = 'veg'; if (!T.data.trees) return group;
+  const [d, map] = await Promise.all([bin('terrain_trees.bin'), tex('terrain_foliage.webp')]), n = d.length / 4, R = rng(5);
   const mat = new THREE.MeshStandardMaterial({ map, alphaTest: .42, side: THREE.DoubleSide, roughness: .88, metalness: 0 });
   mat.onBeforeCompile = s => {
     s.uniforms.uTime = U.uTime; dullSpec(s);
@@ -31,8 +32,8 @@ export async function createVeg() {
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal=normalize(vNormal);');
   };
   mat.customProgramCacheKey = () => 'terrain-veg';
-  // 区画: 0 敷地周り(影あり) 1 西斜面 2 北・東 3 港/市街 4 海岸林
-  const B = {}; for (let i = 0; i < n; i++) { const x = d[i * 4] / 4, z = d[i * 4 + 1] / 4, k = d[i * 4 + 3], r = Math.hypot(x - 25, z + 20); if (x > -19 + Math.min(0, z + 40) * .15 && x < 109 && z < 13 && z > -92 && !(x > 32 && z < -58)) continue; const q = r < 95 ? 0 : r > 760 ? (x < -1100 && k === 1 ? 4 : 3) : x < 10 ? 1 : 2; (B[q + '_' + k] ||= []).push(i); }
+  // 区画: 0 敷地周り(影あり) 1,2 近景 3 遠景 4 海岸林
+  const B = {}; for (let i = 0; i < n; i++) { const x = d[i * 4] / 4, z = d[i * 4 + 1] / 4, k = d[i * 4 + 3]; if (T.veg.exclude(x, z)) continue; const q = T.veg.zone(x, z, k); (B[q + '_' + k] ||= []).push(i); }
   const m = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), P = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), C = new THREE.Color();
   for (const key in B) {
     const [q, k] = key.split('_').map(Number), L = B[key], im = new THREE.InstancedMesh(card(k, q < 2 ? 3 : 2, q < 3 && k !== 2 ? 3 : (q < 3 ? 0 : 2)), mat, L.length);

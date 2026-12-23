@@ -1,9 +1,9 @@
 // 敷地の舗装マスク(7.8cm/px)。A: R=アスファルト G=煉瓦 B=白線 / B: R=コンクリート G=敷地内 B=植込み土
 import * as THREE from 'three';
-import { fromPav } from '../core/height.js';
-export const SITE = { x0: -40, z0: -115, size: 160 };
+import { fromPav } from '../pav.js';
+export const RECT = { x0: -40, z0: -115, size: 160 };
 export function siteMasks() {
-  const N = 2048, mk = () => { const c = new OffscreenCanvas(N, N), g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, N, N); g.setTransform(N / SITE.size, 0, 0, N / SITE.size, -SITE.x0 * N / SITE.size, -SITE.z0 * N / SITE.size); g.globalCompositeOperation = 'lighter'; g.lineJoin = g.lineCap = 'round'; return [c, g]; };
+  const N = 2048, mk = () => { const c = new OffscreenCanvas(N, N), g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, N, N); g.setTransform(N / RECT.size, 0, 0, N / RECT.size, -RECT.x0 * N / RECT.size, -RECT.z0 * N / RECT.size); g.globalCompositeOperation = 'lighter'; g.lineJoin = g.lineCap = 'round'; return [c, g]; };
   const [ca, a] = mk(), [cb, b] = mk();
   const path = (g, p, close) => { g.beginPath(); p.forEach((q, i) => i ? g.lineTo(...q) : g.moveTo(...q)); if (close) g.closePath(); };
   const smooth = (g, p) => { g.beginPath(); g.moveTo(...p[0]); for (let i = 1; i < p.length - 1; i++) { const m = i === p.length - 2 ? p[i + 1] : [(p[i][0] + p[i + 1][0]) / 2, (p[i][1] + p[i + 1][1]) / 2]; g.quadraticCurveTo(...p[i], ...m); } };

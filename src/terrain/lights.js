@@ -1,16 +1,16 @@
 // 夜景の発光点群。光度[cd]→画素輝度へエネルギー保存で変換
 import * as THREE from 'three';
 import { U } from '../core/shared.js';
-import { H, curveDrop } from '../core/height.js';
+import { H, MID, FAR, curveDrop } from '../core/height.js';
 import { groundY } from './ground.js';
 import { bin, rng } from './data.js';
 const C = [[1, .92, .80], [1, .52, .17], [1, .38, .05], [.46, 1, .76], [1, .08, .03], [.08, 1, .45], [.78, .92, 1], [1, .05, .02], [.05, 1, .35], [1, .95, .85]];
-const hFar = (x, z) => { const a = (Math.atan2(x, -z) * 180 / Math.PI + 360) % 360 * 4, j = Math.min(Math.log(Math.max(Math.hypot(x, z), 3000) / 3000) / Math.log(230 / 3) * 255, 254), i = a | 0; return Math.max(H.far[(j | 0) * 1440 + i % 1440], H.far[((j | 0) + 1) * 1440 + (i + 1) % 1440], 1); };
-export async function createLights(extra) {
-  const d = await bin('terrain_lights.bin', Float32Array), n = d.length / 5, N = n + extra.length, P = new Float32Array(N * 3), A = new Float32Array(N * 4), R = rng(3);
+const hFar = (x, z) => { const { na, nr, r0, r1 } = FAR, a = (Math.atan2(x, -z) * 180 / Math.PI + 360) % 360 * (na / 360), j = Math.min(Math.log(Math.max(Math.hypot(x, z), r0) / r0) / Math.log(r1 / r0) * (nr - 1), nr - 2), i = a | 0; return Math.max(H.far[(j | 0) * na + i % na], H.far[((j | 0) + 1) * na + (i + 1) % na], 1); };
+export async function createLights(T, extra) {
+  const d = T.data.lights ? await bin('terrain_lights.bin', Float32Array) : new Float32Array(0), dim = T.lights.farDim, n = d.length / 5, N = n + extra.length, P = new Float32Array(N * 3), A = new Float32Array(N * 4), R = rng(3);
   for (let i = 0; i < N; i++) {
-    let x, y, z, I, t; if (i < n) { [x, z, y, I, t] = d.subarray(i * 5, i * 5 + 5); const mid = Math.abs(x + 2000) < 6130 && Math.abs(z + 1000) < 6130; y += (mid ? groundY(x, z) : hFar(x, z)); if (x * x + z * z > 9e6) y -= curveDrop(x, z); } else [x, y, z, I, t] = extra[i - n];
-    if (x * x + z * z > 4.5e7 && t < 7) I *= .6;
+    let x, y, z, I, t; if (i < n) { [x, z, y, I, t] = d.subarray(i * 5, i * 5 + 5); const mid = Math.abs(x - MID.cx) < MID.size / 2 - 14 && Math.abs(z - MID.cz) < MID.size / 2 - 14; y += (mid || !FAR ? groundY(x, z) : hFar(x, z)); if (x * x + z * z > 9e6) y -= curveDrop(x, z); } else [x, y, z, I, t] = extra[i - n];
+    if (dim && x * x + z * z > dim.r2 && t < 7) I *= dim.k;
     P.set([x, y, z], i * 3); A.set([...C[t], (t === 7 || t === 8 ? -1 : 1) * I * .001], i * 4);
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('aC', new THREE.BufferAttribute(A, 4)); g.computeBoundingSphere();

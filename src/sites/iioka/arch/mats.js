@@ -1,8 +1,8 @@
 // 材質と、夜間照明/遮蔽の解析シェーダー注入
 import * as THREE from 'three';
-import { weather } from '../core/weathering.js';
-import { U } from '../core/shared.js';
-import { bake, tiles, pf, pn, rnd } from './tex.js';
+import { weather } from '../../../core/weathering.js';
+import { U } from '../../../core/shared.js';
+import { bake, tiles, pf, pn, rnd } from '../../../kit/tex.js';
 export const AU = { uArchN: { value: 0 }, uArchI: { value: 0 }, uLamp: { value: 0 } };
 
 // 展望館ローカルの照明器具 [x', y(+65), z', 強さkcd]

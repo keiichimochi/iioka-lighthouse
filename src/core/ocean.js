@@ -4,6 +4,8 @@ import { pass, draw } from './fsq.js';
 import { A } from './atmosphere.js';
 import { U, NOISE } from './shared.js';
 import { R_EFF } from './height.js';
+import { SITE, dataUrl } from './site.js';
+const fl = v => { const s = String(v); return /[.e]/.test(s) ? s : s + '.'; };
 const TILES = [430, 71, 11.3], N = 256, NW = 56;
 function waves(L, lo, hi, seed, wind, mss) { // mss=目標傾斜分散(Cox–Munk, 風速約6m/s相当を3帯域へ配分)
   const amp = 1;
@@ -30,13 +32,14 @@ export class Ocean {
     for (let j = 0; j <= NR; j++) { const q = j / NR, rr = j === 0 ? 0 : 1.2 * Math.pow(60000 / 1.2, q); for (let i = 0; i < NA; i++) { const a = i / NA * Math.PI * 2; pos.push(Math.cos(a) * rr, 0, Math.sin(a) * rr); } }
     for (let j = 0; j < NR; j++) for (let i = 0; i < NA; i++) { const a = j * NA + i, b = j * NA + (i + 1) % NA; idx.push(a, b, a + NA, b, b + NA, a + NA); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
-    const T = new THREE.TextureLoader(), lt = f => { const t = T.load('./data/' + f); t.flipY = false; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t; };
-    const u = this.u = { ...A, ...U, tMid: { value: lt('ocean_mid.png') }, tFar: { value: lt('ocean_far.png') }, uLamp: { value: new THREE.Vector4(-1.1, 74, 0, 0) } };
+    const T = new THREE.TextureLoader(), lt = f => { const t = T.load(dataUrl(f)); t.flipY = false; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t; };
+    const u = this.u = { ...A, ...U, tMid: { value: lt('ocean_mid.png') }, tFar: { value: lt('ocean_far.png') }, uLamp: { value: new THREE.Vector4(...(SITE.sea.lamp?.pos || [0, 1e4, 0]), 0) } };
     this.rts.forEach((t, i) => { u['a' + i] = { value: t.textures[0] }; u['b' + i] = { value: t.textures[1] }; });
+    const { mid: MM, far: MF } = SITE.sea;
     const COMMON = /* glsl */`uniform sampler2D tMid,tFar,a0,a1,a2,b0,b1,b2;uniform float uTime;
       const vec3 TL=vec3(${TILES.map(t => t.toFixed(1)).join(',')});
-      vec2 shore(vec2 p){vec2 q=(p-vec2(-8144.,-7144.))/12288.;vec2 e=min(q,1.-q);if(min(e.x,e.y)>0.){vec4 t=textureLod(tMid,q,0.);float d=(t.r*255.-128.)*2.;if(d<-240.){vec2 f=(p-vec2(-72000.,-24000.))/96000.;d=min(d,(textureLod(tFar,f,0.).r*255.-128.)*16.);}return vec2(d,t.g);}
-        vec2 f=(p-vec2(-72000.,-24000.))/96000.;e=min(f,1.-f);if(min(e.x,e.y)<0.)return vec2(-3000.,0.);return vec2((textureLod(tFar,f,0.).r*255.-128.)*16.,0.);}
+      vec2 shore(vec2 p){vec2 q=(p-vec2(${fl(MM.x0)},${fl(MM.z0)}))/${fl(MM.size)};vec2 e=min(q,1.-q);if(min(e.x,e.y)>0.){vec4 t=textureLod(tMid,q,0.);float d=(t.r*255.-128.)*2.;if(d<-240.){vec2 f=(p-vec2(${fl(MF.x0)},${fl(MF.z0)}))/${fl(MF.size)};d=min(d,(textureLod(tFar,f,0.).r*255.-128.)*16.);}return vec2(d,t.g);}
+        vec2 f=(p-vec2(${fl(MF.x0)},${fl(MF.z0)}))/${fl(MF.size)};e=min(f,1.-f);if(min(e.x,e.y)<0.)return vec2(-3000.,0.);return vec2((textureLod(tFar,f,0.).r*255.-128.)*16.,0.);}
       // 砕波帯: 汀線距離に沿って岸へ寄せる波列。x=波面形状 y=泡
       vec2 surf(vec2 p,float d,float calm){float s=-d;if(s<-30.||s>330.||calm>.5)return vec2(0);
         float n=fbm(p*.006+3.)*95.+vn(p*.021)*26.;float wl=46.;float ph=(s+n+uTime*4.6)/wl;float id=floor(ph),f=fract(ph);

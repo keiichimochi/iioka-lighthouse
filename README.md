@@ -33,13 +33,13 @@ URLでも指定できます。例: `/?preset=blue&warp=deck`、`/?t=17.1&vis=240
 ## 構成
 
 - `src/core/` 大気散乱、海、ポスト処理（SSGI・SSR・空気遠近・自動露出）、歩行、UI
-- `src/arch/` 灯台、展望館　`src/park/` 公園　`src/terrain/` 地形、植生、市街、漁港、富士
+- `src/kit/` どの場所でも使う部品　`src/terrain/` 地形、植生、市街、夜景
+- `src/sites/<id>/` 場所ごとの設定と固有の形。`iioka` は灯台、展望館、公園、漁港
 - `src/main.js` 統合、実行時プローブGI（L2球面調和・多重バウンス）、画質調整
-- `docs/CONTRACT.md` 座標系・単位・モジュールの取り決め
-- `tools/shoot.mjs` 静止画の撮影、`tools/verify.mjs` 歩行・UI・性能の自動検証
-- `tools/tiles.py`、`tools/bake.py`、`tools/bake_ocean.py`、`src/terrain/bake/` 地理データの取得と加工
+- `tools/new-site.mjs` 新しい場所のひな形、`tools/shoot.mjs` 静止画の撮影、`tools/verify.mjs` 歩行・UI・性能の自動検証
+- `docs/CONTRACT.md` 座標系・単位・モジュールの取り決め　`docs/BAKING.md` 地理データの加工　`docs/LOCATION_PIPELINE.md` 他の地域を作る手法
 
-座標は北=-Z、東=+X、南=+Z、西=-X、1単位=1m、原点は灯台の基部です。
+座標は北=-Z、東=+X、南=+Z、西=-X、1単位=1m、原点は場所ごとに決めます（飯岡は灯台の基部）。
 
 ## 実物との違い
 

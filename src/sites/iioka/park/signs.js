@@ -1,5 +1,4 @@
-import { heightAt, rng } from './util.js';
-import { canvasTex } from './util.js';
+import { heightAt, rng, canvasTex } from '../../../kit/util.js';
 const G = '"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP","Noto Sans CJK JP",Meiryo,sans-serif', MIN = '"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP","Noto Serif CJK JP",serif', BR = '"HGGyoshotai","Klee One","Klee","YuKyokasho Yoko","Hiragino Mincho ProN","Yu Mincho",serif';
 const S = 2048;
 /** 全看板を1枚のアトラスに描く。R[name]=[u0,v0,u1,v1](左上原点) */

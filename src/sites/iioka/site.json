@@ -1,0 +1,48 @@
+{
+  "id": "iioka",
+  "title": "刑部岬",
+  "page": "刑部岬 飯岡灯台",
+  "origin": { "lat": 35.6924, "lon": 140.7378, "note": "飯岡灯台の基部中心" },
+  "loading": "断崖と九十九里浜を組み立てています",
+  "height": {
+    "near": { "cx": 0, "cz": 0, "size": 1024, "n": 512 },
+    "mid": { "cx": -2000, "cz": -1000, "size": 12288, "n": 1024 },
+    "far": { "na": 1440, "nr": 256, "r0": 3000, "r1": 230000 },
+    "fuji": { "na": 1024, "nr": 192, "az0": 250, "az1": 267, "r0": 140000, "r1": 215000 }
+  },
+  "pads": [
+    { "note": "灯台", "shape": "circle", "x": 0, "z": 0, "r": 4.5, "blend": 4.5, "y": 65.1 },
+    { "note": "展望館", "shape": "box", "x": 9.9, "z": -23, "rot": 0.185, "ox": 3, "oz": 0, "hx": 17, "hz": 10, "blend": 7, "y": 65.0 }
+  ],
+  "sea": {
+    "mid": { "x0": -8144, "z0": -7144, "size": 12288 },
+    "far": { "x0": -72000, "z0": -24000, "size": 96000 },
+    "lamp": { "pos": [-1.1, 74, 0], "period": 6, "on": 3, "power": 60 }
+  },
+  "gi": { "center": [14, 71.6, -17], "size": [76, 15, 64], "cells": [11, 4, 9] },
+  "proxy": { "center": [30, -30], "size": [260, 220], "seg": [52, 44], "albedo": [0.23, 0.185, 0.115] },
+  "shadow": { "x": [-40, 110], "y": 66, "z": [-80, 20] },
+  "start": "sunset",
+  "warps": {
+    "room": { "label": "2階展示室", "from": "room" },
+    "deck": { "label": "3階デッキ", "from": "deck", "pos": [-3, 74, -20], "yaw": 250, "pitch": -4 },
+    "light": { "label": "灯台前", "ground": [9, 1.5], "yaw": 262, "pitch": 14 },
+    "cliff": { "label": "崖縁", "from": "cliff", "ground": [80, 5], "yaw": 100, "pitch": -3 },
+    "plaza": { "label": "大階段", "from": "stairs", "ground": [44, -30], "yaw": 285, "set": { "pitch": 7 } },
+    "bell": { "label": "希望の鐘", "from": "bell", "ground": [18, -2], "yaw": 190, "pitch": 0 },
+    "fuji": { "label": "富士を望遠", "from": "deck", "pos": [-3, 74, -20], "set": { "yaw": 259.2, "pitch": 0.1, "fov": 5 } }
+  },
+  "presets": {
+    "sunrise": { "label": "冬の快晴・朝日", "off": 0.30, "ev": "rise", "vis": 200, "wet": 0.75, "warp": "cliff", "yaw": 112, "pitch": 0 },
+    "sunset": { "label": "冬の快晴・夕暮れ", "off": -0.09, "ev": "set", "vis": 240, "wet": 0.6, "warp": "deck", "yaw": 252, "pitch": -2 },
+    "blue": { "label": "ブルーアワーと夜景", "off": 0.70, "ev": "set", "vis": 180, "wet": 0.7, "warp": "deck", "yaw": 240, "pitch": -5 }
+  },
+  "days": [[24, "1月24日（東南東の朝日）"], [53, "2月22日（ダイヤモンド富士の頃）"], [356, "12月22日（冬至）"]],
+  "credits": ["地形・空中写真：国土地理院タイルを加工して作成", "建物・道路・海岸線：© OpenStreetMap contributors"],
+  "checks": [
+    { "type": "walk", "note": "大階段を上る", "warp": "plaza", "ms": 4000, "minRise": 1.5 },
+    { "type": "walk", "note": "デッキ手すりで止まる", "warp": "deck", "yaw": 250, "ms": 2500, "maxDy": 0.4 },
+    { "type": "walk", "note": "崖の柵で止まる", "warp": "cliff", "yaw": 180, "ms": 2500, "minY": 55 },
+    { "type": "reach", "note": "全地点へ歩いて行ける", "from": "plaza" }
+  ]
+}

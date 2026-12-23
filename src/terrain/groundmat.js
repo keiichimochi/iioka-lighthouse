@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { U, NOISE } from '../core/shared.js';
-import { SITE } from './site.js';
 import { dullSpec } from './data.js';
+// GLSLの浮動小数点リテラル
+const glf = v => Number.isInteger(v) ? v + '.' : String(v);
 const FRAG = {
   pars: /* glsl */`
 varying vec3 vWp;varying vec3 vWn;varying vec2 vPh;varying vec2 vX;
@@ -13,7 +14,7 @@ vec3 DN(vec2 u,float l){vec3 t=texture(uDetN,vec3(u,l)).xyz;return vec3(t.xy*2.-
 float S(float a,float b,float x){return smoothstep(a,b,x);}
 vec2 rot(vec2 p){return mat2(.8,.6,-.6,.8)*p;}
 `,
-  cliff: /* glsl */`
+  cliff: ({ loam, veg, foot }) => /* glsl */`
 // 地層: 標高に固定した三平面投影
 void cliff(vec3 N,vec3 ph,float dist,inout vec3 col,inout vec3 n,inout float r,float k){
   float y=vWp.y+ (vn(vWp.xz*.012)-.5)*9.+(vn(vWp.xz*.05)-.5)*2.;vec2 w=abs(N.xz)+.001;w=pow(w,vec2(4.));w/=w.x+w.y;
@@ -28,13 +29,13 @@ void cliff(vec3 N,vec3 ph,float dist,inout vec3 col,inout vec3 n,inout float r,f
   vec3 warm=vec3(.30,.185,.095)*(.45+1.25*dot(c,vec3(.36)));float stain=S(.42,.62,vn(vec2((vWp.x+vWp.z)*.33,vWp.y*.035+7.))*.6+fine*.5);
   c=mix(vec3(.44,.385,.29)*(.7+.6*fine),c,.6);vec3 face=mix(c*vec3(1.,.90,.75),c*vec3(.66,.50,.33),stain*.62);
   c=mix(mix(c*vec3(.62,.50,.38),warm,.6),face,S(.30,.62,open_+.18*(big-.5)));
-  float loamy=S(43.,52.,y+6.*(fine-.5));c=mix(c,vec3(.31,.155,.065)*(.55+.9*fine)*(.8+.4*f2),loamy*.75*(1.-.4*vX.x));
+  float loamy=S(${glf(loam[0])},${glf(loam[1])},y+6.*(fine-.5));c=mix(c,vec3(.31,.155,.065)*(.55+.9*fine)*(.8+.4*f2),loamy*.75*(1.-.4*vX.x));
   float steep=1.-S(.38,.66,N.y);
   vec3 tal=D(vWp.xz*.33,1.)*vec3(.95,.78,.62);c=mix(tal*(.6+.6*fine),c,steep);
   c*=1.-.62*S(.25,1.,vX.y);
   // 植生: 谷・棚・肩・崖錐に張り付く枯草と低木
   float g=S(-.010,.012,ph.g-ph.r*.84)*S(.09,.03,ph.g);
-  float vg=S(.40,.53,fbm3(vWp*vec3(.085,.12,.085)+3.)*.70+.16*g+.24*(1.-steep)+.20*S(42.,60.,vWp.y+8.*(big-.5))+.12*S(20.,7.,vWp.y)-.30*vX.x+.10*vX.y);
+  float vg=S(.40,.53,fbm3(vWp*vec3(.085,.12,.085)+3.)*.70+.16*g+.24*(1.-steep)+.20*S(${glf(veg[0])},${glf(veg[1])},vWp.y+8.*(big-.5))+.12*S(${glf(foot[0])},${glf(foot[1])},vWp.y)-.30*vX.x+.10*vX.y);
   float bs=S(.44,.60,vn3(vWp*.33)*.6+fine*.35+g*.22);
   vec3 dry=mix(vec3(.205,.14,.068),vec3(.045,.052,.020),bs)*(.35+1.15*fbm3(vWp*vec3(2.3,1.3,2.3)))*(.75+.5*f2);
   c=mix(c*.80,dry,vg*.96);
@@ -44,14 +45,15 @@ void cliff(vec3 N,vec3 ph,float dist,inout vec3 col,inout vec3 n,inout float r,f
 }
 `,
 };
-export function groundMaterial(kind, t) {
+export function groundMaterial(kind, t, cfg) {
+  const C = cfg.cliffs, strata = C ? 'cliff(N,ph,dist,col,gNw,gR,cl);' : '', rect = cfg.siteMasks || { x0: 0, z0: 0, size: 1 };
   const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
   m.defines = { ...m.defines, ['L_' + kind]: '' };
   const h = t.hole ? new THREE.Vector4(...t.hole) : new THREE.Vector4(1, 1, 0, 0);
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, { uWet: U.uWet, uNight: U.uNight, uPhoto: { value: t.photo }, uAux: { value: t.aux }, uGlow: { value: t.glow }, uDet: { value: t.det }, uDetN: { value: t.detN }, uSiteA: { value: t.siteA }, uSiteB: { value: t.siteB }, uFj: { value: t.fuji }, uHole: { value: h } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;varying vec3 vWn;varying vec2 vPh;attribute vec2 aX;varying vec2 vX;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWp=position;vWn=normal;vPh=uv;vX=aX;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + NOISE + FRAG.pars + FRAG.cliff)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + NOISE + FRAG.pars + (C ? FRAG.cliff(C.bands) : ''))
       .replace('#include <map_fragment>', /* glsl */`
   if(vWp.x>uHole.x&&vWp.x<uHole.z&&vWp.z>uHole.y&&vWp.z<uHole.w)discard;
   { vec3 N=normalize(vWn),col;gNw=N;gR=.95;gGlow=vec3(0.);float dist=length(vWp-cameraPosition);
@@ -60,7 +62,7 @@ export function groundMaterial(kind, t) {
     float Hl=textureLod(uFj,vPh,3.5).g*3800.,Hl2=textureLod(uFj,vPh,5.5).g*3800.;float cave=(Hl-H)*.6+(Hl2-H)*.12;
     float ns=fbm(vWp.xz*vec2(.0011,.0011))*.6+fbm(vWp.xz*.0041)*.4;
     float line=2080.+n.z*620.-n.x*260.+(ns-.5)*1500.-clamp(cave,-90.,90.)*6.5;
-    float isF=S(26000.,17000.,length(vWp.xz-vec2(-181400.,36700.)));
+    float isF=${cfg.fujiSnow};
     float sn=S(-140.,240.,H-line)*isF;
     // 尾根筋・急斜面は風で雪が飛び岩が出る
     float ridge=S(12.,50.,-cave)*S(.45,.6,ns+.12)+S(.70,.62,n.y)*S(.5,.62,ns);sn*=1.-.72*clamp(ridge,0.,1.)*S(3500.,2500.,H);
@@ -75,18 +77,14 @@ export function groundMaterial(kind, t) {
     float green=S(-.003,.012,ph.g-ph.r*.90),fo=S(.25,.65,aux.b);
     float slope=1.-S(.62,.86,N.y);
     // 海岸の濡れ砂
-    #ifdef L_mid
-    float sd=(aux.r*255.-128.)*2.;
-    #else
-    float sd=(aux.r*255.-128.)*.5;
-    #endif
+    float sd=(aux.r*255.-128.)*${glf(cfg.levels[kind]?.st ?? 1)};
     float wetS=S(9.,1.,sd+3.*(vn(vWp.xz*.07)-.5))*(1.-S(.3,.6,aux.g));
    #endif
    #ifdef L_mid
     float mac=fbm(vWp.xz*.045)*.5+fbm(vWp.xz*.21)*.5;col*=.74+.52*mac;
     vec3 cn=D(vWp.xz/41.,6.);col=mix(col,mix(ph*1.4,cn*1.0,.5)*(.55+.9*mac),fo);
     vec3 nt=DN(vWp.xz/41.,6.);gNw=normalize(N+vec3(nt.x,0.,nt.y)*fo*.9*(1.-S(2500.,5000.,dist))+vec3(vn(vWp.xz*.3)-.5,0.,vn(vWp.xz*.3+31.)-.5)*.10);
-    float cl=slope*S(260.,120.,sd)*S(.1,.5,N.z-N.y*.2);cliff(N,ph,dist,col,gNw,gR,cl);
+    float cl=slope*${C?.mid?.glsl ?? '0.'};${strata}
     col=mix(col,vec3(.062,.053,.042),wetS*(1.-cl));gR=mix(gR,.32,wetS);
    #endif
    #if defined(L_near)||defined(L_harb)
@@ -98,7 +96,7 @@ export function groundMaterial(kind, t) {
     float kg=clamp(green+.45*tan_,0.,1.)*(1.-grey*.7);
     col=ph*mix(s1,g0,kg)*(.80+.40*mac);vec3 nt=mix(nb,na,kg);gR=nt.z;
     #ifdef L_near
-    { float nr=S(150.,95.,length(P-vec2(35.,-25.)))*S(25.,45.,vWp.y)*(1.-S(.15,.3,lum));vec3 gg=mix(D(P/2.4,0.),D(rot(P)/3.9,0.),.5)*vec3(.92,.80,.60)*(.55+.8*mac);col=mix(col,mix(gg,col*vec3(1.05,.95,.72),.35),nr*(1.-fo*.5)); }
+    { float nr=${cfg.dryGrass}*(1.-S(.15,.3,lum));vec3 gg=mix(D(P/2.4,0.),D(rot(P)/3.9,0.),.5)*vec3(.92,.80,.60)*(.55+.8*mac);col=mix(col,mix(gg,col*vec3(1.05,.95,.72),.35),nr*(1.-fo*.5)); }
     #endif
     // 砂浜
     float sandy=S(60.,25.,sd)*S(4.,1.5,vWp.y)*(1.-S(.3,.6,aux.g));
@@ -108,15 +106,15 @@ export function groundMaterial(kind, t) {
     float wallQ=slope*S(.3,.6,aux.g);
     vec3 conc=D(vec2((P.x+P.y)*.3,vWp.y*.33),4.)*.8*mix(.45,1.,S(.2,1.5,vWp.y));col=mix(col,conc,wallQ);
     #ifdef L_near
-    float cl=S(.86,.70,N.y+.10*(fbm(P*.12)-.5))*S(4.,14.,P.y+max(P.x-95.,0.)*.42+S(0.,-60.,P.x)*8.)*S(-75.,-20.,P.x)*(1.-wallQ);cliff(N,ph,dist,col,gNw,gR,cl);
+    float cl=S(.86,.70,N.y+.10*(fbm(P*.12)-.5))*${C?.near?.glsl ?? '0.'}*(1.-wallQ);${strata}
     #else
     float cl=0.;
     #endif
     col=mix(col,vec3(.066,.056,.045)*sa,wetS*(1.-cl)*(1.-wallQ));gR=mix(gR,.28,wetS*(1.-cl));
     #ifdef L_near
-    vec2 su=(P-vec2(${SITE.x0.toFixed(1)},${SITE.z0.toFixed(1)}))/${SITE.size.toFixed(1)};
+    vec2 su=(P-vec2(${rect.x0.toFixed(1)},${rect.z0.toFixed(1)}))/${rect.size.toFixed(1)};
     if(su.x>0.&&su.x<1.&&su.y>0.&&su.y<1.){
-      vec2 jit=(vec2(vn(P*7.),vn(P*7.+40.))-.5)*.07/${SITE.size.toFixed(1)};
+      vec2 jit=(vec2(vn(P*7.),vn(P*7.+40.))-.5)*.07/${rect.size.toFixed(1)};
       vec3 A=texture2D(uSiteA,su).rgb,A2=texture2D(uSiteA,su+jit).rgb,B=texture2D(uSiteB,su+jit).rgb,B0=texture2D(uSiteB,su).rgb;
       float site=S(.35,.65,B.g+.25*(vn(P*1.3)-.5));
       // 高麗芝の冬枯れ: 色ムラ・踏圧で露出した土・青み
@@ -147,9 +145,8 @@ export function groundMaterial(kind, t) {
    #endif
    #if defined(L_far)||defined(L_east)
     float mac=fbm(vWp.xz*.004)*.5+fbm(vWp.xz*.019)*.5;col*=.72+.56*mac;
-    float slope=1.-S(.80,.96,N.y);float cl=slope*S(9000.,3000.,-vWp.x+9000.)*0.;
-    #ifdef L_east
-    cl=(1.-S(.86,.97,N.y))*S(.0,.5,N.z);col=mix(col,vec3(.42,.36,.27)*(.75+.5*vn(vec2(vWp.x*.02,vWp.y*.2))),cl);
+        #ifdef L_east
+    float cl=(1.-S(.86,.97,N.y))*${C?.east ?? '0.'};col=mix(col,vec3(.42,.36,.27)*(.75+.5*vn(vec2(vWp.x*.02,vWp.y*.2))),cl);
     #endif
     gNw=N;
    #endif

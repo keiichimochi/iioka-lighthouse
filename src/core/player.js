@@ -3,8 +3,7 @@ import { heightAt } from './height.js';
 const D = Math.PI / 180, ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0), o = new THREE.Vector3();
 export class Player {
   constructor(cam, dom) {
-    Object.assign(this, { cam, dom, pos: new THREE.Vector3(6, 0, 5), yaw: 0, pitch: 0, vel: new THREE.Vector3(), walk: [], blockers: [], keys: {}, bob: 0, fov: 64, tFov: 64, joy: null, eye: 1.6, vy: 0 });
-    this.pos.y = heightAt(6, 5);
+    Object.assign(this, { cam, dom, pos: new THREE.Vector3(), yaw: 0, pitch: 0, vel: new THREE.Vector3(), walk: [], blockers: [], keys: {}, bob: 0, fov: 64, tFov: 64, joy: null, eye: 1.6, vy: 0 });
     const lock = () => document.pointerLockElement === dom; let drag = null;
     dom.addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && e.clientX < innerWidth * .4 && e.clientY > innerHeight * .5) { this.joy = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 }; return; } drag = e.pointerId; if (e.pointerType === 'mouse' && !lock()) { try { dom.requestPointerLock()?.catch?.(() => {}); } catch {} } });
     addEventListener('pointerup', e => { if (this.joy?.id === e.pointerId) this.joy = null; if (drag === e.pointerId) drag = null; });

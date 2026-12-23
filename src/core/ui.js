@@ -10,17 +10,17 @@ const css = `#ui{position:fixed;top:16px;right:16px;width:276px;font:13px/1.5 "H
 const hm = h => { const m = Math.round(h * 60) % 1440; return `${String(m / 60 | 0).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
 export function makeUI(api) {
   document.head.append(Object.assign(document.createElement('style'), { textContent: css })); const el = document.createElement('div'); el.id = 'ui'; el.dataset.c = innerWidth < 640 ? 1 : 0;
-  el.innerHTML = `<header role="button" tabindex="0" aria-label="設定パネルの開閉"><b>刑部岬</b><span id="clk"></span></header><div class="b">
+  el.innerHTML = `<header role="button" tabindex="0" aria-label="設定パネルの開閉"><b>${api.site.title}</b><span id="clk"></span></header><div class="b">
   <div class="s" id="pre"></div>
   <label>時刻<output id="oT"></output><input id="iT" type="range" min="4.5" max="21" step="0.01" aria-label="時刻"></label>
   <button id="play" aria-pressed="false">時間を進める</button>
   <label>視程（大気透明度）<output id="oV"></output><input id="iV" type="range" min="0" max="1" step="0.001" aria-label="視程"></label>
   <label>路面の濡れ<output id="oW"></output><input id="iW" type="range" min="0" max="1" step="0.01" aria-label="路面の濡れ"></label>
   <label>望遠<output id="oF"></output><input id="iF" type="range" min="0" max="1" step="0.001" aria-label="望遠ズーム"></label>
-  <select id="day" aria-label="日付"><option value="24">1月24日（東南東の朝日）</option><option value="53">2月22日（ダイヤモンド富士の頃）</option><option value="356">12月22日（冬至）</option></select>
+  <select id="day" aria-label="日付">${api.site.days.map(([d, t]) => `<option value="${d}">${t}</option>`).join('')}</select>
   <select id="ql" aria-label="画質"><option value="auto">画質：標準（自動調整）</option><option value="smooth">画質：なめらかさ優先</option><option value="max">画質：最高精細</option></select>
   <div class="r" id="wp"></div>
-  <small>地形・空中写真：国土地理院タイルを加工して作成<br>建物・道路・海岸線：© OpenStreetMap contributors</small></div>`;
+  <small>${api.site.credits.join('<br>')}</small></div>`;
   document.body.append(el); const $ = i => el.querySelector('#' + i), hint = Object.assign(document.createElement('div'), { id: 'hint', textContent: 'クリックで視点操作　WASDで歩く　Shiftで早足　ホイールかZで望遠' }), sc = Object.assign(document.createElement('div'), { id: 'scope', innerHTML: '<p></p>' }); document.body.append(sc, hint); setTimeout(() => hint.style.opacity = 0, 9000);
   const hd = el.querySelector('header'), tg = () => el.dataset.c = el.dataset.c === '1' ? 0 : 1; hd.onclick = tg; hd.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tg(); } };
   for (const [k, p] of Object.entries(api.presets)) { const b = document.createElement('button'); b.textContent = p.label; b.dataset.k = k; b.onclick = () => api.preset(k); $('pre').append(b); }

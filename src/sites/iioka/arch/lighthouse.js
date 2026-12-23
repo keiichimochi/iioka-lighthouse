@@ -1,7 +1,7 @@
 // 飯岡灯台: 付属舎+円筒塔+灯室(300mm固定フレネルレンズ)。地盤Y=65.1, 地上高9.8m
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { box, extX, extY, extZ, rect, arch, pipe, poly, tube, lathe, loopWall, stadium, boxUV } from './lib.js';
+import { box, extX, extY, extZ, rect, arch, pipe, poly, tube, lathe, loopWall, stadium, boxUV } from '../../../kit/shape.js';
 import { AU } from './mats.js';
 export const TX = -1.1, LAMP_Y = 9.17;
 const ring = (r, y, n = 40, a0 = 0, a1 = Math.PI * 2) => Array.from({ length: n + 1 }, (_, i) => { const a = a0 + (a1 - a0) * i / n; return [r * Math.cos(a), y, r * Math.sin(a)]; });

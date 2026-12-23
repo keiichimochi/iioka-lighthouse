@@ -1,4 +1,5 @@
-import { THREE, M, V, rbox, cyl, lathe, plate, lerp, clamp, smooth, heightAt } from './util.js';
+// 駐車車両(場所に依存しない)。使い方は kit/README.md
+import { THREE, M, rbox, cyl, lathe, plate, lerp, clamp, smooth, heightAt } from './util.js';
 const cr = (P, x) => { let i = 1; while (i < P.length - 1 && x > P[i][0]) i++; const a = P[Math.max(0, i - 2)], b = P[i - 1], c = P[i], d = P[Math.min(P.length - 1, i + 1)], h = c[0] - b[0] || 1, t = clamp((x - b[0]) / h), s = (c[1] - b[1]) / h, lim = m => s === 0 ? 0 : clamp(m / s, 0, 3) * s, m0 = lim((c[1] - a[1]) / (c[0] - a[0] || 1)), m1 = lim((d[1] - b[1]) / (d[0] - b[0] || 1)), u = t * t, v = u * t; return (2 * v - 3 * u + 1) * b[1] + (v - 2 * u + t) * h * m0 + (3 * u - 2 * v) * c[1] + (v - u) * h * m1; };
 // x: 前端0 → 後端L
 const T = {
@@ -23,7 +24,7 @@ function body(t) {
   return { o, ring };
 }
 const cache = {};
-export function car(b, m, R, bl, shadows, { type, x, z, dir, col, pl }) { // dir: 前方の方位角[rad] (atan2(dx,-dz))
+export function car(b, m, R, bl, shadows, { type, x, z, dir, col, pl, base }) { // dir: 前方の方位角[rad] (atan2(dx,-dz))
   const t = T[type], B = cache[type] ??= body(t), ry = -dir - Math.PI / 2 + Math.PI, f = [Math.sin(dir), -Math.cos(dir)]; // 局所 -x が前
   const y = heightAt(x, z) + .01, e = 1.4, pitch = Math.atan2(heightAt(x + f[0] * e, z + f[1] * e) - heightAt(x - f[0] * e, z - f[1] * e), 2 * e);
   const P = M(x, y, z, -dir + Math.PI / 2 + Math.PI).multiply(M(0, 0, 0, 0, 0, -pitch)).multiply(M(-t.L / 2, 0, 0)), add = (mt, g, q, c) => b.add(mt, g, q ? P.clone().multiply(q) : P, c), K = [.012, .012, .013];
@@ -36,9 +37,9 @@ export function car(b, m, R, bl, shadows, { type, x, z, dir, col, pl }) { // dir
   for (const s of [-1, 1]) { t.doors.slice(1).forEach(d => { const Q = B.ring(d - .13)[6]; add(m.car, rbox(.17, .028, .03, .01), M(d - .14, Q[1] + .015, s * (Q[0] + .012)), col); }); const mx = t.sg[0] + .05, Q = B.ring(mx)[8]; add(m.car, new THREE.SphereGeometry(1, 16, 12), M(mx - .02, Q[1] + .07, s * (Q[0] + .1), 0, 0, 0, .07, .075, .105), col); add(m.dark, rbox(.04, .04, .1, .01), M(mx, Q[1] + .02, s * (Q[0] + .02)), K); }
   add(m.sign, plate(.33, .165, R[pl]), M(-.128, .43, 0, -Math.PI / 2)); add(m.sign, plate(.33, .165, R[pl]), M(t.L + .125, t.rg ? .72 : .6, 0, Math.PI / 2)); add(m.dark, rbox(.012, .19, .36, .004), M(-.118, .43, 0), K);
   add(m.dark, rbox(.5, .015, .02, .004), M(t.ws[0] + .02, cr(t.top, t.ws[0]) + .03, .28, .95), K); add(m.dark, rbox(.5, .015, .02, .004), M(t.ws[0] + .02, cr(t.top, t.ws[0]) + .03, -.22, .95), K);
-  bl.push({ type: 'obb', x, z, hx: t.L / 2 + .1, hz: t.w + .05, rot: -dir + Math.PI / 2, y0: 60, y1: 67 }); shadows.push([x, z, t.L / 2 + .25, t.w + .3, -dir + Math.PI / 2, 1]);
+  bl.push({ type: 'obb', x, z, hx: t.L / 2 + .1, hz: t.w + .05, rot: -dir + Math.PI / 2, y0: (base ?? heightAt(x, z)) - 5, y1: (base ?? heightAt(x, z)) + 2 }); shadows.push([x, z, t.L / 2 + .25, t.w + .3, -dir + Math.PI / 2, 1]);
 }
-export function cars(b, m, R, bl, sh) {
-  const D = Math.atan2(.915, .4), F = D + Math.PI, L = Math.atan2(.4, -.915), c = { w: [.72, .73, .72], s: [.42, .43, .44], k: [.012, .013, .016], r: [.22, .02, .018], b: [.03, .07, .17], p: [.55, .5, .4] }; // D: 東北東向き, L: 長辺(南南東)向き
-  [['van', 68.6, -18.2, F, c.w, 'p2'], ['kei', 73.6, -9.8, D, c.p, 'p4'], ['sedan', 74.6, -45.2, L, c.w, 'p1'], ['van', 71.3, -42.0, L, c.k, 'p2'], ['kei', 81.6, -48.4, L, c.w, 'p4'], ['sedan', 79.6, -24.6, F, c.k, 'p3'], ['kei', 85.6, -23.2, D, c.r, 'p4'], ['van', 94.8, -24.0, D, c.s, 'p2'], ['sedan', 83.6, -28.0, D, c.b, 'p1']].forEach(([type, x, z, dir, col, pl]) => car(b, m, R, bl, sh, { type, x, z, dir, col, pl }));
+/** まとめて配置。list=[[type, x, z, dir, col, pl],..] */
+export function cars(b, m, R, bl, sh, list, { base } = {}) {
+  for (const [type, x, z, dir, col, pl] of list) car(b, m, R, bl, sh, { type, x, z, dir, col, pl, base });
 }

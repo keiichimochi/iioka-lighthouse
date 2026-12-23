@@ -1,7 +1,7 @@
 // 建築モジュール: 飯岡灯台 + 飯岡刑部岬展望館〜光と風〜
 import * as THREE from 'three';
-import { PAV, fromPav } from '../core/height.js';
-import { Batch } from './lib.js';
+import { PAV, fromPav } from '../pav.js';
+import { Batch } from '../../../kit/shape.js';
 import { makeMats, AU, am } from './mats.js';
 import { lighthouse, lightBlockers, TX, LAMP_Y } from './lighthouse.js';
 import { pavilion, pavilionUpper, pavBlockers, walkMeshes, F2, F3 } from './pavilion.js';

@@ -1,3 +1,4 @@
+// 場所に依存しない共通の道具(乱数・数学・形状・材質ひな形・統合・インスタンス)
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { weather } from '../core/weathering.js';
@@ -47,7 +48,6 @@ export function rod(a, b, r, n = 8, r1 = r) { const d = b.clone().sub(a), l = d.
 export const lathe = (p, n = 40) => new THREE.LatheGeometry(p.map(a => new THREE.Vector2(...a)), n);
 /** アトラスの一部を貼った板 (正面+z) */
 export function plate(w, h, r) { const g = new THREE.PlaneGeometry(w, h), uv = g.attributes.uv; for (let i = 0; i < 4; i++) uv.setXY(i, lerp(r[0], r[2], uv.getX(i)), lerp(1 - r[3], 1 - r[1], uv.getY(i))); return g; }
-export function panel(mat, w, h, opt) { return new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); }
 
 /**
  * 手続き質感つきPBR材質。body内で参照可: P(ワールドm) vPu(uv[m]) col(vec3) pR(粗さ) pM(金属) pH(高さ[m]→法線) pE(自発光) px(画素の実寸m) aa(周期[m])=画素より細かい周期の減衰
@@ -113,3 +113,12 @@ export function canvasTex(w, h, draw, o = {}) {
 }
 /** 行列配列→InstancedMesh */
 export function inst(geo, mat, list, col, o = {}) { const im = new THREE.InstancedMesh(geo, mat, list.length); list.forEach((m, i) => { im.setMatrixAt(i, m); if (col) im.setColorAt(i, col[i]); }); im.castShadow = o.cast ?? true; im.receiveShadow = true; im.computeBoundingSphere(); im.name = 'park:' + mat.name; return im; }
+
+/** GLSL に埋め込む実数リテラル(整数には小数点を付ける) */
+export const fl = v => Number.isInteger(v) ? v + '.' : String(v);
+/** 値ノイズ 0..1 (格子1.0) */
+export const n2 = (x, z) => { const f = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); }, i = Math.floor(x), j = Math.floor(z), u = x - i, v = z - j, s = u * u * (3 - 2 * u), t = v * v * (3 - 2 * v); return lerp(lerp(f(i, j), f(i + 1, j), s), lerp(f(i, j + 1), f(i + 1, j + 1), s), t); };
+/** 点が多角形 [[x,z],..] の内側か */
+export const inPoly = (x, z, P) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [a, b] = P[i], [d, e] = P[j]; if (b > z !== e > z && x < (d - a) * (z - b) / (e - b) + a) c = !c; } return c; };
+/** 局所座標で部品を積む */
+export class At { constructor(b, x, z, ry = 0, y) { this.b = b; this.y = y ?? heightAt(x, z); this.p = M(x, this.y, z, ry); } add(mat, geo, m, c) { this.b.add(mat, geo, m ? this.p.clone().multiply(m) : this.p, c); return this; } }

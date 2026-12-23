@@ -1,9 +1,9 @@
 // 飯岡刑部岬展望館〜光と風〜。PAVローカル座標(+x'=東北東の大階段側, +z'=南)、y=0 が Y=65.0
 import * as THREE from 'three';
-import { box, extX, extY, extZ, rect, arch, pipe, poly, tube, lathe, loopWall, stadium, plane, boxUV } from './lib.js';
-import { canvasTex } from './tex.js';
+import { box, extX, extY, extZ, rect, arch, pipe, poly, tube, lathe, loopWall, stadium, plane, boxUV } from '../../../kit/shape.js';
+import { canvasTex } from '../../../kit/tex.js';
 import { am, DOWN } from './mats.js';
-import { fromPav, PAV } from '../core/height.js';
+import { fromPav, PAV } from '../pav.js';
 export const F2 = 3.6, F3 = 7.0;
 const W = 7.6, X0 = -9.6, XD = 3.9, XB = 7.0, XL = 13.72, XE = 22;
 export const soffitY = z => 10.5 + .95 * (z / 9.25) ** 2;

@@ -1,6 +1,7 @@
 # 手続き的ディテール: 8層 1024² アルベド/法線, 植生アトラス
 from common import *
 from PIL import ImageDraw,ImageFilter
+setup()
 N=1024;rng=np.random.default_rng(7)
 fx=np.fft.fftfreq(N)*N;FX,FY=np.meshgrid(fx,fx)
 def ns(lo,hi,beta=1.,ax=1.,ay=1.,seed=None):

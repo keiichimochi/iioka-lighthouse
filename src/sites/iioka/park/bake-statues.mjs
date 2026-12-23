@@ -1,7 +1,7 @@
-// 石像SDF → Surface Nets → public/data/park_statue_{joe,riki}.bin   usage: node src/park/bake-statues.mjs [cell=0.0085]
+// 石像SDF → Surface Nets → public/data/iioka/park_statue_{joe,riki}.bin   usage: node src/sites/iioka/park/bake-statues.mjs [cell=0.0118]
 // 座標: y上, +z=正面, +x=像から見て左手側, 単位m
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
-const OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../public/data'), C = +(process.argv[2] || .0085);
+const OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../../../public/data/iioka'), C = +(process.argv[2] || .0118);
 const { abs, sqrt, min, max, sin, cos, atan2, exp, PI, hypot, floor } = Math;
 const cl = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, mix = (a, b, t) => a + (b - a) * t, ss = (a, b, x) => { x = cl((x - a) / (b - a)); return x * x * (3 - 2 * x); };
 const smin = (a, b, k) => { const h = max(k - abs(a - b), 0) / k; return min(a, b) - h * h * k * .25; }, smax = (a, b, k) => -smin(-a, -b, k);

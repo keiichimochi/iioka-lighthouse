@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-const D = Math.PI / 180, LAT = 35.6924, LON = 140.7378;
+import { SITE } from './site.js';
+const D = Math.PI / 180, { lat: LAT, lon: LON } = SITE.origin;
 /** NOAA略算式による太陽位置（JST, day=通日）。方位は北0°時計回り、高度は大気差込み */
 export function solar(day, hour) {
   const g = 2 * Math.PI / 365 * (day - 1 + (hour - 12) / 24);

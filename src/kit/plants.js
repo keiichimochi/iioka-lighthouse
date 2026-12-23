@@ -1,18 +1,7 @@
-import { THREE, M, V, rng, lerp, clamp, smooth, D2R, heightAt, distPoly, foliage, canvasTex, inst, proc } from './util.js';
-import { U } from '../core/shared.js'; import { toPav } from '../core/height.js';
-import { FENCE_S, FENCE_W, PATH, PATH2, FBEDS, BENCH } from './props.js';
+// 植栽: クロマツ・低木と花壇・ススキとササ・カメラ追従の芝(場所に依存しない)。植える場所は引数。使い方は kit/README.md
+import { THREE, M, V, rng, lerp, clamp, D2R, heightAt, foliage, canvasTex, inst, n2, fl } from './util.js';
+import { U } from '../core/shared.js';
 const TAU = Math.PI * 2;
-const n2 = (x, z) => { const f = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); }, i = Math.floor(x), j = Math.floor(z), u = x - i, v = z - j, s = u * u * (3 - 2 * u), t = v * v * (3 - 2 * v); return lerp(lerp(f(i, j), f(i + 1, j), s), lerp(f(i, j + 1), f(i + 1, j + 1), s), t); };
-const inPoly = (x, z, P) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [a, b] = P[i], [d, e] = P[j]; if (b > z !== e > z && x < (d - a) * (z - b) / (e - b) + a) c = !c; } return c; };
-const SITE = [[-6, 9], [20, 8.5], [45, 7.5], [60, 9], [80, 10], [105, 9], [105, -4], [103.5, -16], [98, -27.5], [84.5, -56], [60, -62], [37, -46], [30.6, -49], [-4.9, -77], [-20.2, -89], [-20, -70], [-16, -52], [-12, -31], [-8, -5]];
-export const PARKING = [[60, -56.5], [82.5, -59], [103, -17], [77, -5.5], [70, -9.5], [61, -26.5], [64, -42]];
-const inBed = (x, z, m = 0) => { const dx = x - 38, dz = z + 27, r = Math.hypot(dx, dz), a = Math.atan2(dx, -dz) / D2R; return FBEDS.some(f => r > f.r0 - m && r < f.r1 + m && a > f.a0 - m * 3 && a < f.a1 + m * 3); };
-/** 芝生密度: 0=舗装/建物 1=芝。縁は滑らか */
-export function lawn(x, z) {
-  if (!inPoly(x, z, SITE)) return 0; let k = 1; const cut = d => { k = Math.min(k, clamp(d / .35)); };
-  cut(distPoly(x, z, PATH) - 1.72); cut(distPoly(x, z, PATH2) - 1.7); cut(Math.hypot(x - 38, z + 27) - (x > 44 || z < -36 ? 15 : 12.7)); if (inPoly(x, z, PARKING)) return 0; const [a, b] = toPav(x, z); cut(Math.max(Math.abs(a - 1.5) - 21.5, Math.abs(b) - 9.6)); cut(Math.max(Math.abs(x) - 4.1, Math.abs(z) - 3.2)); cut(Math.max(Math.abs(x - 32) - 2.9, Math.abs(z - .8) - 2.1)); { const c = Math.cos(.35), s = Math.sin(.35), u = x - 58, v = z + 6.5; cut(Math.max(Math.abs(u * c - v * s) - 4.75, Math.abs(u * s + v * c) - 3.75)); } cut(Math.max(Math.abs(x - 16) - 1.55, Math.abs(z - 4) - 1.1)); if (inBed(x, z, .1)) return 0;
-  if (z < -36 && x > 28 || z < -14 && x > 50 && x < 64) k = 0; return k;
-}
 // ---- 葉テクスチャ
 const needleTex = () => canvasTex(512, 512, g => { const rn = rng(3); g.scale(2, 2); g.lineCap = 'round'; g.strokeStyle = '#4a3423'; g.lineWidth = 5; g.beginPath(); g.moveTo(128, 254); g.lineTo(128, 150); g.stroke();
   for (let i = 0; i < 34; i++) { const t = Math.pow((i + .5) / 34, .9), y = 236 - t * 104, a0 = ((i % 2 ? 1 : -1) * (.15 + rn() * .85)) * lerp(1.45, .85, t), L0 = lerp(84, 122, rn()) * (1 - .22 * Math.abs(a0)), sh = .55 + .7 * (i / 34) + rn() * .2; // 束ごとに隙間を残す(縮小時も針葉の輪郭が残る)
@@ -44,11 +33,10 @@ function cards(L) { const p = [], n = [], uv = [], ix = []; for (const c of L) {
 function taper(pts, rad, n = 9) { const c = new THREE.CatmullRomCurve3(pts), S = pts.length > 4 ? (pts.length - 1) * 3 : pts.length > 3 ? 4 : 2, fr = c.computeFrenetFrames(S), p = [], nn = [], uv = [], ix = []; let L = 0, pr; for (let i = 0; i <= S; i++) { const t = i / S, o = c.getPoint(t), k = t * (rad.length - 1), a = Math.min(k | 0, rad.length - 2), r = lerp(rad[a], rad[a + 1], k - a); if (pr) L += o.distanceTo(pr); pr = o; for (let j = 0; j <= n; j++) { const th = j / n * TAU, d = fr.normals[i].clone().multiplyScalar(Math.cos(th)).addScaledVector(fr.binormals[i], Math.sin(th)); p.push(o.x + d.x * r, o.y + d.y * r, o.z + d.z * r); nn.push(d.x, d.y, d.z); uv.push(j / n * TAU * r, L); } } for (let i = 0; i < S; i++) for (let j = 0; j < n; j++) { const a = i * (n + 1) + j; ix.push(a, a + 1, a + n + 2, a, a + n + 2, a + n + 1); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nn, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); return g; }
 const orient = (p, up, yaw, s) => new THREE.Matrix4().compose(p, new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), up.clone().normalize()).multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), yaw)), V(s, s, s));
 
-/** クロマツ: [x,z,高さ,傾き,種] */
-const PINES = [[-4, -8, 3.7, .5, 1], [4, -7.6, 3.2, .55, 2], [1.0, -9.4, 2.5, .6, 12], [22.5, -48.5, 5.2, .5, 3], [8, -47.5, 4.2, .45, 4], [-7.5, -44, 4.6, .5, 5], [-3, -70.5, 5.6, .42, 6], [-11.5, -72, 5.0, .5, 7], [66.6, -13.6, 4.4, .4, 8], [95.5, -8.5, 5.0, .45, 9], [101, 4.5, 4.4, .6, 10], [17.5, -53, 4.0, .5, 11]];
-export function pines(b, bark, group, bl) {
-  const tuft = [], tc = [], WD = V(.38, 0, -.92).normalize();
-  for (const [x, z, H, lean, seed] of PINES) {
+/** クロマツ。list=[[x,z,高さm,傾き0..1,種],..] wind=幹がなびく向き[x,z]。bark は kit/mats.js の bark()。返り値は針葉の枚数 */
+export function pines(b, bark, group, bl, list, { wind = [.38, -.92] } = {}) {
+  const tuft = [], tc = [], WD = V(wind[0], 0, wind[1]).normalize();
+  for (const [x, z, H, lean, seed] of list) {
     const rn = rng(seed * 97), y0 = heightAt(x, z), N = 7, tp = [], tr = [], r0 = .045 + H * .022, ph = rn() * 9; for (let i = 0; i <= N; i++) { const t = i / N, l = lean * H * .62 * Math.pow(t, 1.45); tp.push(V(x + WD.x * l + Math.sin(t * 6 + ph) * .13 * H * .3 * t ** .6, y0 - .12 + t * H, z + WD.z * l + Math.cos(t * 5.2 + ph) * .13 * H * .3 * t ** .6)); tr.push(r0 * (i === 0 ? 1.45 : 1) * lerp(1, .2, t)); }
     b.add(bark, taper(tp, tr, 11), null, [.12, .092, .07]); const crv = new THREE.CatmullRomCurve3(tp); bl.push({ type: 'circle', x, z, r: r0 + .12, y0: y0 - 2, y1: y0 + 5 });
     const put = (p, up, s) => { tuft.push(orient(p, up, rn() * TAU, s)); const k = .58 + rn() * .5, y = rn() * .22; tc.push(new THREE.Color().setRGB(k * (1 + y), k * (1 + y * .4), k * .95)); };
@@ -61,44 +49,55 @@ export function pines(b, bark, group, bl) {
   const g = cards([0, 1, 2].map(i => ({ w: 1, h: 1, yaw: i * Math.PI / 3, y: -.32 })));
   const im = inst(g, foliage('pine', needleTex(), { uTime: U.uTime, trans: .28, wind: .016, bend: 'max(position.y,0.)*2.', rough: .62, spec: .18, test: .42, lod: .02 }), tuft, tc); group.add(im); return tuft.length;
 }
-export const barkMat = () => proc('bark', { roughness: .95 }, `vec2 q=vPu*vec2(25.,12.); q+=.5*vec2(fbm(q*1.3),fbm(q*1.3+7.)); vec2 i=floor(q),f=fract(q); float d1=9.,d2=9.;vec2 id=i; for(int a=-1;a<2;a++)for(int b=-1;b<2;b++){vec2 g=vec2(a,b);vec2 r=g+.5+.4*(vec2(h12(i+g),h12(i+g+31.))-.5)*2.-f;float d=dot(r,r);if(d<d1){d2=d1;d1=d;id=i+g;}else if(d<d2)d2=d;} float e=sqrt(d2)-sqrt(d1),pl=smoothstep(-.04,.34,e),n=fbm3(P*60.),h=h12(id); float a=aa(.05); col*=mix(.75,mix(.42,mix(.7,1.35,h)*(.6+.8*n),pl),a); col=mix(col,vec3(.2,.19,.17),smoothstep(.55,.8,fbm3(P*5.))*.35*pl); pR=.95; pH=(pl*.011+n*.003+h*.004)*a;`, { grime: .2, wet: .3, moss: .25 });
-/** 低木: 楕円体の殻+内部へ葉枝カードを散らす */
-export function shrubs(group) {
+/** 低木: 楕円体の殻+内部へ葉枝カードを散らす。乱数は hedges→belts→spots→beds の順に1本で引く */
+export function shrubs(group, { hedges = [], belts = [], spots = [], beds = [] }) {
   const rn = rng(77), A = [[], []], C = [[], []];
   const bush = (x, z, r, h, k, squash = 1, dens = 1) => { const y = heightAt(x, z), n = Math.round((50 + r * h * 82) * dens), l1 = rn() * 9; for (let i = 0; i < n; i++) { const a = rn() * TAU, e = Math.asin(rn() * .98), lump = .74 + .26 * Math.sin(a * 3 + l1) * Math.cos(e * 4 + l1 * 2) + .18 * Math.sin(a * 7 + l1 * 3), rr = (i % 4 === 0 ? .45 + rn() * .3 : .8 + rn() * .24) * lump, lw = Math.max(0, Math.sin(e)) * h * .22; const p = V(x + Math.cos(a) * Math.cos(e) * r * rr + lw * .35, y + .06 + Math.sin(e) * h * Math.min(1, rr + .1) * squash, z + Math.sin(a) * Math.cos(e) * r * rr - lw), up = V(Math.cos(a) * Math.cos(e), .35 + Math.sin(e), Math.sin(a) * Math.cos(e)).add(V(rn() - .5, rn() * .5, rn() - .5)); const s = (.24 + rn() * .16) * (k ? .92 : 1.05); A[k].push(orient(p.addScaledVector(up.normalize(), -s * .55), up, rn() * TAU, s)); const sh = (rr < .7 * lump ? .45 : .8 + rn() * .4) * lerp(.72, 1.08, Math.sin(e)); C[k].push(new THREE.Color().setRGB(sh * .8, sh * (.66 + rn() * .1), sh * .74)); } };
   // 花壇の低い生垣(内周)
-  for (const f of FBEDS) for (let a = f.a0 + 3; a < f.a1 - 2; a += 2.7) { const r = f.r0 + .75 + rn() * .25; bush(38 + r * Math.sin(a * D2R), -27 - r * Math.cos(a * D2R), .55 + rn() * .16, .62 + rn() * .22, rn() > .3 ? 0 : 1); }
-  // 柵の外(南〜西): まだらな群落
-  for (let i = 0; i < 62; i++) { const s = i < 40, t = rn(), P = s ? FENCE_S : FENCE_W, k = t * (P.length - 1), j = Math.min(k | 0, P.length - 2), x = lerp(P[j][0], P[j + 1][0], k - j), z = lerp(P[j][1], P[j + 1][1], k - j), o = 1.7 + rn() ** 1.4 * 6; const X = s ? x : x - o, Z = s ? z + o : z + (rn() - .5) * 4; if (n2(X * .13 + 3, Z * .13) < .4) continue; const drop = heightAt(x, z) - heightAt(X, Z), h = clamp(.65 + drop * .55 + rn() * .5, .6, 2.3); if (drop > 7) continue; bush(X, Z, h * .8 + rn() * .3, h, rn() > .42 ? 0 : 1); }
-  for (const [x, z, r, h, k] of [[-5.6, -3.8, 1.0, 1.1, 0], [6.9, -8.6, .9, .9, 1], [-6.2, -7.4, .9, 1.0, 0], [28.6, -39.6, 1.0, 1.0, 0], [30.2, -42.0, .9, .9, 1], [27.2, -43.2, 1.1, 1.2, 0], [31.4, -40.2, .8, .8, 0], [51.4, -5.0, .7, .75, 1], [62.8, -4.8, .6, .7, 0], [71.6, -7.2, .8, .8, 0], [93.4, -12.4, 1.2, 1.3, 0], [99.6, -8.2, 1.3, 1.5, 1], [102.2, 1.4, 1.4, 1.6, 0], [103, 6.4, 1.2, 1.3, 1], [90.4, -30, 1, 1.1, 0], [-13, -80, 1.3, 1.5, 0], [-14.6, -57, 1, 1.1, 1], [12, -62, 1.2, 1.3, 0]]) bush(x, z, r, h, k);
+  for (const f of hedges) for (let a = f.a0 + 3; a < f.a1 - 2; a += 2.7) { const r = f.r0 + .75 + rn() * .25; bush(f.cx + r * Math.sin(a * D2R), f.cz - r * Math.cos(a * D2R), .55 + rn() * .16, .62 + rn() * .22, rn() > .3 ? 0 : 1); }
+  // 柵の外など: 折れ線の外側にまだらな群落
+  for (const { line: P, count, side } of belts) for (let i = 0; i < count; i++) { const s = side === '+z', t = rn(), k = t * (P.length - 1), j = Math.min(k | 0, P.length - 2), x = lerp(P[j][0], P[j + 1][0], k - j), z = lerp(P[j][1], P[j + 1][1], k - j), o = 1.7 + rn() ** 1.4 * 6; const X = s ? x : x - o, Z = s ? z + o : z + (rn() - .5) * 4; if (n2(X * .13 + 3, Z * .13) < .4) continue; const drop = heightAt(x, z) - heightAt(X, Z), h = clamp(.65 + drop * .55 + rn() * .5, .6, 2.3); if (drop > 7) continue; bush(X, Z, h * .8 + rn() * .3, h, rn() > .42 ? 0 : 1); }
+  for (const [x, z, r, h, k] of spots) bush(x, z, r, h, k);
   const mat = foliage('leaf', leafTex(), { uTime: U.uTime, trans: .26, tint: [1.2, 1.15, .5], wind: .02, bend: 'max(position.y,0.)*1.5', rough: .62, spec: .12, test: .45, lod: .1 });
   const geo = k => cards([0, 1].map(i => ({ w: 1.1, h: 1.05, yaw: i * 1.57 + .3, tilt: i * .5, u0: k / 4 + .004, u1: (k + 1) / 4 - .004, bend: .1 })));
-  for (const k of [0, 1]) group.add(inst(geo(k), mat, A[k], C[k]));
+  for (const k of [0, 1]) if (A[k].length) group.add(inst(geo(k), mat, A[k], C[k]));
   // 花: 同心弧の植え帯(d02: 緑の帯+橙の列)
-  const F = [[], []], FC = [[], []]; for (const f of FBEDS) for (let r = f.r0 + 1.75, row = 0; r < f.r1 - .2; r += .27, row++) for (let a = f.a0 + 1.2; a < f.a1 - 1; a += .27 / r / D2R) { const rr = r + (rn() - .5) * .09, an = a + (rn() - .5) * .3, x = 38 + rr * Math.sin(an * D2R), z = -27 - rr * Math.cos(an * D2R), k = row > 1 && row < 5 ? 1 : 0; if (rn() < .1) continue; const s = .17 + rn() * .09; F[k].push(M(x, heightAt(x, z) + .0, z, rn() * TAU, (rn() - .5) * .2, 0, s * 1.15, s, s * 1.15)); const c = .8 + rn() * .4; FC[k].push(new THREE.Color(c, c, c)); }
-  for (const k of [0, 1]) group.add(inst(cards([0, 1, 2].map(i => ({ w: 1.1, h: 1, yaw: i * 1.05, u0: (k + 2) / 4 + .004, u1: (k + 3) / 4 - .004, y: -.05 }))), mat, F[k], FC[k], { cast: false }));
+  const F = [[], []], FC = [[], []]; for (const f of beds) for (let r = f.r0 + 1.75, row = 0; r < f.r1 - .2; r += .27, row++) for (let a = f.a0 + 1.2; a < f.a1 - 1; a += .27 / r / D2R) { const rr = r + (rn() - .5) * .09, an = a + (rn() - .5) * .3, x = f.cx + rr * Math.sin(an * D2R), z = f.cz - rr * Math.cos(an * D2R), k = row > 1 && row < 5 ? 1 : 0; if (rn() < .1) continue; const s = .17 + rn() * .09; F[k].push(M(x, heightAt(x, z) + .0, z, rn() * TAU, (rn() - .5) * .2, 0, s * 1.15, s, s * 1.15)); const c = .8 + rn() * .4; FC[k].push(new THREE.Color(c, c, c)); }
+  for (const k of [0, 1]) if (F[k].length) group.add(inst(cards([0, 1, 2].map(i => ({ w: 1.1, h: 1, yaw: i * 1.05, u0: (k + 2) / 4 + .004, u1: (k + 3) / 4 - .004, y: -.05 }))), mat, F[k], FC[k], { cast: false }));
   return A[0].length + A[1].length;
 }
-export function susuki(group) {
+/**
+ * ススキとアズマネザサ。plan を上から順に実行する(順番を変えると乱数がずれる)。
+ *  { kind:'band', line, count, west, far }  折れ線の外側 0.75〜0.75+far [m] に散らす。west=false:+z側 / true:-x側
+ *  { kind:'fringe', line, count, west }     足元 0.25〜1.95m の短い草
+ */
+export function susuki(group, plan) {
   const rn = rng(31), L = { s: [[], []], z: [[], []], l: [[], []] }, K = { s: [[], []], z: [[], []], l: [[], []] };
   const at = (x, z, o, drop, w) => { const nn = n2(x * .16, z * .16), sasa = w ? nn > .42 : nn > .72, k = sasa ? 'z' : rn() < .42 && o > 1 ? 's' : 'l', h = sasa ? clamp(.95 + drop * .33, .9, 2.1) : clamp(.95 + drop * .22, .8, 1.5), s = h * (.75 + rn() * .4) * (o < 1.3 ? .7 : 1), lw = .1 + rn() * .12; const c = .78 + rn() * .4, g = rn() * .12, i = w ? 1 : 0; L[k][i].push(M(x, heightAt(x, z) - .06, z, rn() * TAU).premultiply(new THREE.Matrix4()).multiply(M(0, 0, 0, 0, 0, 0, s * (.9 + rn() * .3), s, s * (.9 + rn() * .3)))); K[k][i].push(new THREE.Color(c, c * (1 - g * .3), c * (1 - g))); };
   const scat = (P, n, west, far) => { for (let i = 0; i < n; i++) { const t = rn() * (P.length - 1), j = Math.min(t | 0, P.length - 2), x = lerp(P[j][0], P[j + 1][0], t - j), z = lerp(P[j][1], P[j + 1][1], t - j), o = .75 + rn() ** 1.25 * far, X = west ? x - o : x, Z = west ? z + (rn() - .5) * 2 : z + o, drop = heightAt(x, z) - heightAt(X, Z); if (drop > 9 || n2(X * .35 + 9, Z * .35) < .3) continue; at(X, Z, o, drop, west); } };
-  scat(FENCE_S, 2500, false, 8.5); scat([[-6, 9], [-8, -5], [-12, -31], [-16, -52], [-20, -70]], 1700, true, 8); scat([[-14, 10], [-6, 10]], 160, false, 6);
-  for (const [P, n, w] of [[FENCE_S, 900, 0], [FENCE_W.slice(0, 5), 700, 1]]) for (let i = 0; i < n; i++) { const t = rn() * (P.length - 1), j = t | 0, x = lerp(P[j][0], P[j + 1][0], t - j), z = lerp(P[j][1], P[j + 1][1], t - j), o = .25 + rn() * 1.7, X = w ? x - o : x, Z = w ? z : z + o, s = .28 + rn() * .3, g = rn(); L.l[w].push(M(X, heightAt(X, Z) - .03, Z, rn() * TAU, 0, 0, s * 1.5, s, s * 1.5)); const c = .6 + rn() * .4; K.l[w].push(new THREE.Color(c * lerp(1, .55, g), c * lerp(1, .8, g), c * lerp(.9, .45, g))); } scat([[105, -14], [105.6, 9], [106, 14]], 320, false, 7);
+  for (const { kind, line, count, west = false, far } of plan) {
+    if (kind === 'band') { scat(line, count, west, far); continue; }
+    const P = line, n = count, w = west ? 1 : 0;
+    for (let i = 0; i < n; i++) { const t = rn() * (P.length - 1), j = t | 0, x = lerp(P[j][0], P[j + 1][0], t - j), z = lerp(P[j][1], P[j + 1][1], t - j), o = .25 + rn() * 1.7, X = w ? x - o : x, Z = w ? z : z + o, s = .28 + rn() * .3, g = rn(); L.l[w].push(M(X, heightAt(X, Z) - .03, Z, rn() * TAU, 0, 0, s * 1.5, s, s * 1.5)); const c = .6 + rn() * .4; K.l[w].push(new THREE.Color(c * lerp(1, .55, g), c * lerp(1, .8, g), c * lerp(.9, .45, g))); }
+  }
   const su = (u, o) => ({ u0: u / 4 + .003, u1: (u + 1) / 4 - .003, ...o }), leaf = [0, 1, 2].map(i => su(i % 2, { w: 1.15, h: 1, yaw: i * .785 + .2, seg: 1 + i % 2, bend: .16, out: .05 })), st = []; for (let i = 0; i < 3; i++) { const a = i * 2.4 + .5, t = .1 + (i % 3) * .11; for (const q of [0, 1.57]) st.push(su(2, { w: .25, h: 1.45 + (i * 7 % 5) * .1, yaw: a + q, tilt: q ? 0 : t, out: .1 + i * .02, y: -.02 })); }
   const mat = foliage('susuki', suTex(), { uTime: U.uTime, trans: .75, tint: [1.3, 1.1, .72], wind: .085, bend: 'position.y*position.y', rough: .8, spec: .1, test: .4, lod: .1 }), gs = cards([...leaf, ...st]), gz = cards([0, 1, 2, 3].map(i => su(3, { w: 1.0, h: 1.12, yaw: i * .785, seg: 1, bend: .08, out: .06 })));
   let n = 0; for (const i of [0, 1]) { for (const [g, k] of [[gs, 's'], [gz, 'z'], [cards(leaf), 'l']]) if (L[k][i].length) { group.add(inst(g, mat, L[k][i], K[k][i])); n += L[k][i].length; } } return n;
 }
-/** カメラ追従の草株(トーラス状に巻き取り)。地表高と芝密度はサイト図テクスチャから */
-export function grass(group) {
-  const X0 = -44, Z0 = -100, W = 156, D = 132, nx = 312, nz = 264, a = new Uint16Array(nx * nz * 4), hf = THREE.DataUtils.toHalfFloat, one = hf(1);
-  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const x = X0 + (i + .5) * W / nx, z = Z0 + (j + .5) * D / nz, h = heightAt(x, z), o = (j * nx + i) * 4; let k = lawn(x, z), gr = 0; if (!k) { const ds = distPoly(x, z, FENCE_S), dw = distPoly(x, z, FENCE_W), out = !inPoly(x, z, SITE); if (out && Math.min(ds, dw) < 3.6 && h > 58) { k = 1; gr = 1; } } else gr = clamp((n2(x * .45, z * .45) * .6 + n2(x * 1.3, z * 1.3) * .4 - .6) * 5) * .8; a[o] = hf(h - 64); a[o + 1] = hf(k); a[o + 2] = hf(gr); a[o + 3] = one; }
+/**
+ * カメラ追従の草株(トーラス状に巻き取り)。地表高と芝密度はサイト図テクスチャから。
+ *  area={x0,z0,w,d,nx,nz} テクスチャが覆う範囲[m]と分割数。baseY=高さの基準[m](地表の平均的な標高)
+ *  lawn(x,z) → 0..1 芝の密度(0=舗装や建物)。rough(x,z,h) → true なら刈らない長い草(lawn が0の所だけ呼ぶ)
+ */
+export function grass(group, { area, baseY, lawn, rough = () => false }) {
+  const { x0: X0, z0: Z0, w: W, d: D, nx, nz } = area, a = new Uint16Array(nx * nz * 4), hf = THREE.DataUtils.toHalfFloat, one = hf(1);
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const x = X0 + (i + .5) * W / nx, z = Z0 + (j + .5) * D / nz, h = heightAt(x, z), o = (j * nx + i) * 4; let k = lawn(x, z), gr = 0; if (!k) { if (rough(x, z, h)) { k = 1; gr = 1; } } else gr = clamp((n2(x * .45, z * .45) * .6 + n2(x * 1.3, z * 1.3) * .4 - .6) * 5) * .8; a[o] = hf(h - baseY); a[o + 1] = hf(k); a[o + 2] = hf(gr); a[o + 3] = one; }
   const tex = new THREE.DataTexture(a, nx, nz, THREE.RGBAFormat, THREE.HalfFloatType); tex.magFilter = tex.minFilter = THREE.LinearFilter; tex.needsUpdate = true;
   const T = 11.5, N = 13200, rn = rng(55), cam = { value: new THREE.Vector3() }, geo = cards([{ w: 1.9, h: 1, yaw: 0, u0: .003, u1: .247, tilt: .25 }, { w: 1.9, h: 1, yaw: 1.57, u0: .253, u1: .497, tilt: -.2 }]); for (let i = 0, n = geo.attributes.normal; i < n.count; i++) n.setXYZ(i, 0, 1, 0);
   const mat = foliage('grass', grTex(), { uTime: U.uTime, trans: .2, tint: [1.1, 1.1, .7], wind: .004, bend: 'position.y', rough: .9, spec: .15, test: .38, lod: .12, uniforms: { uGc: cam, uSite: { value: tex } }, vpars: `uniform vec3 uGc;uniform sampler2D uSite;varying vec3 vGt;\nfloat gh(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}\nfloat gn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(gh(i),gh(i+vec2(1,0)),f.x),mix(gh(i+vec2(0,1)),gh(i+1.),f.x),f.y);}`,
-    vbody: `{ vec3 o=instanceMatrix[3].xyz; float s2=dot(instanceMatrix[0].xyz,instanceMatrix[0].xyz); vec2 w=mod(o.xz-uGc.xz+${(T / 2).toFixed(2)},${T.toFixed(1)})-${(T / 2).toFixed(2)}+uGc.xz; vec4 st=texture2D(uSite,(w-vec2(${X0}.,${Z0}.))/vec2(${W}.,${D}.)); float d=distance(vec3(w.x,st.r+64.,w.y),uGc); float rnd=gh(o.xz*7.3); float fd=1.-smoothstep(${(T * .3).toFixed(2)},${(T * .5).toFixed(2)},d+rnd*2.);
+    vbody: `{ vec3 o=instanceMatrix[3].xyz; float s2=dot(instanceMatrix[0].xyz,instanceMatrix[0].xyz); vec2 w=mod(o.xz-uGc.xz+${(T / 2).toFixed(2)},${T.toFixed(1)})-${(T / 2).toFixed(2)}+uGc.xz; vec4 st=texture2D(uSite,(w-vec2(${fl(X0)},${fl(Z0)}))/vec2(${fl(W)},${fl(D)})); float d=distance(vec3(w.x,st.r+${fl(baseY)},w.y),uGc); float rnd=gh(o.xz*7.3); float fd=1.-smoothstep(${(T * .3).toFixed(2)},${(T * .5).toFixed(2)},d+rnd*2.);
       float pt=gn(w*.9)*.6+gn(w*2.7)*.4; float bare=smoothstep(.12,.42,pt+.25*st.b); float hh=mix(.55,1.35,pt)*mix(1.,1.7,st.b*step(.95,st.b))*mix(1.,1.35,st.b); float k=step(.5+.4*rnd,st.g)*fd*step(rnd*.9,bare+.12); transformed.y*=hh; transformed*=k*step(.02,k)*(.6+.4*k);
-      vec3 dl=vec3(w.x-o.x,st.r+64.-.012-o.y,w.y-o.z); transformed+=dl*mat3(instanceMatrix)/s2; float g=clamp(st.b+rnd*.25-.1,0.,1.); vGt=mix(mix(vec3(.43,.37,.20),vec3(.55,.475,.30),rnd),vec3(.25,.30,.105),g*.85)*(.72+.5*gh(o.zx*3.1))*mix(.62,1.,position.y); }` });
+      vec3 dl=vec3(w.x-o.x,st.r+${fl(baseY)}-.012-o.y,w.y-o.z); transformed+=dl*mat3(instanceMatrix)/s2; float g=clamp(st.b+rnd*.25-.1,0.,1.); vGt=mix(mix(vec3(.43,.37,.20),vec3(.55,.475,.30),rnd),vec3(.25,.30,.105),g*.85)*(.72+.5*gh(o.zx*3.1))*mix(.62,1.,position.y); }` });
   const prev = mat.onBeforeCompile; mat.onBeforeCompile = s => { prev(s); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vGt;').replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb=diffuseColor.rgb*vGt;'); };
   const L = []; const G = Math.ceil(Math.sqrt(N)); for (let i = 0; i < N; i++) { const s = .038 + rn() * .034; L.push(M(((i % G) + rn()) / G * T, 0, ((i / G | 0) + rn()) / G * T, rn() * TAU, 0, 0, s)); }
   const im = inst(geo, mat, L, null, { cast: false }); im.frustumCulled = false; im.userData.noGI = true; group.add(im); return { update: p => cam.value.copy(p), mesh: im };

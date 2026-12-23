@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-export const LV = { near: { cx: 0, cz: 0, size: 1024, st: .5 }, harb: { cx: -768, cz: 128, size: 2048, st: .5 }, mid: { cx: -2000, cz: -1000, size: 12288, st: 2 }, east: { cx: 10600, cz: -3500, size: 13312 } };
-const url = f => `./data/${f}`;
+import { dataUrl } from '../core/site.js';
+const url = f => /^terrain_(detail|foliage)/.test(f) ? './data/common/' + f : dataUrl(f); // 質感と葉は全ての場所で共用
 const TL = new THREE.TextureLoader();
 export const tex = (f, srgb = true, an = 8) => TL.loadAsync(url(f)).then(t => { t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = an; t.flipY = false; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t; });
 export const bin = async (f, T = Int16Array) => new T(await (await fetch(url(f))).arrayBuffer());

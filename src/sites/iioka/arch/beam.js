@@ -1,6 +1,6 @@
 // 固定レンズの水平光面。レイ上の散乱積分 ∫I/r² ds を等角変換で閉形式に解く（面内にカメラが入っても有限）
 import * as THREE from 'three';
-import { U, NOISE } from '../core/shared.js';
+import { U, NOISE } from '../../../core/shared.js';
 export function makeBeam(pos, amp) {
   const R = 400, H = 22, g = new THREE.CylinderGeometry(R, R, H * 2, 48, 1), m = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, depthTest: true, side: THREE.BackSide, blending: THREE.AdditiveBlending, toneMapped: true,

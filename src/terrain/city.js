@@ -48,8 +48,8 @@ export function houses(list, mat, base) {
   list.forEach((b, i) => { p.set(b.x, b.y ?? groundY(b.x, b.z) - curveDrop(b.x, b.z) * (b.x * b.x + b.z * b.z > 9e6 ? 1 : 0), b.z); q.setFromAxisAngle(Y, b.rot); s.set(b.w, 1, b.d); im.setMatrixAt(i, m.compose(p, q, s)); S.set([b.h, b.rise, b.seed ?? rd() * 97, b.hip], i * 4); R.set([...b.color, b.white ? 0 : 1], i * 4); });
   g.setAttribute('aS', new THREE.InstancedBufferAttribute(S, 4)); g.setAttribute('aR', new THREE.InstancedBufferAttribute(R, 4)); im.computeBoundingSphere(); im.boundingSphere.radius += 15; return im;
 }
-export async function createCity() {
-  const d = await bin('terrain_bld.bin'), n = d.length / 9, R = rng(11), B = {}, group = new THREE.Group(), mat = cityMaterial(), base = houseGeo(); group.name = 'city';
+export async function createCity(T) {
+  const d = T.data.buildings ? await bin('terrain_bld.bin') : [], n = d.length / 9, R = rng(11), B = {}, group = new THREE.Group(), mat = cityMaterial(), base = houseGeo(); group.name = 'city';
   const pal = [[.085, .09, .10], [.13, .135, .14], [.17, .10, .07], [.10, .13, .19], [.22, .225, .23], [.09, .14, .12], [.24, .14, .09]];
   for (let i = 0; i < n; i++) {
     const o = i * 9, x = d[o] / 4, z = d[o + 1] / 4, r = Math.hypot(x, z); let w = d[o + 2] / 10, dp = d[o + 3] / 10, rot = d[o + 4] / 1000; const fl = d[o + 5] / 10, a = w * dp; if (r > 4000 && a < 105) continue;
@@ -57,7 +57,7 @@ export async function createCity() {
     const big = a > 420, flat = big ? R() < .55 : R() < .07 || fl >= 3, h = fl >= 3 ? fl * 3.1 : big ? 4.2 + R() * 3.2 : fl > 1.7 ? 5.2 + R() * .8 : 3 + R() * .7;
     const c = [d[o + 6] / 2000, d[o + 7] / 2000, d[o + 8] / 2000], pc = pal[(R() * R() * 7) | 0], L = c[0] + c[1] + c[2] || .3, lit = Math.min(Math.max(L / 3 * .72, .045), .30), pl = (pc[0] + pc[1] + pc[2]) / 3, color = pc.map((v, k) => .55 * v / pl * lit + .45 * Math.min(c[k] * [.66, .62, .54][k], .34));
     const b = { x, z, w, d: dp, rot, h, rise: flat ? 0 : big ? dp * .14 : dp * (.23 + R() * .1), hip: flat || big ? 0 : R() < .38 ? Math.min(.75, dp / w * .85) : 0, color };
-    const q = r > 3300 ? 4 + (x < -2000 ? 0 : 1) : x > -100 ? 3 : z < -900 ? 2 : x < -1100 ? 1 : 0; (B[q] ||= []).push(b);
+    const q = T.city.zone(x, z, r); (B[q] ||= []).push(b);
   }
   for (const k in B) group.add(houses(B[k], mat, base));
   return { group, mat, base };

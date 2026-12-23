@@ -1,4 +1,4 @@
-// 建築用ジオメトリ小道具。材質ごとに集めて最後に1メッシュへ統合する
+// 建築用ジオメトリ小道具(場所に依存しない)。材質ごとに集めて最後に1メッシュへ統合する
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
